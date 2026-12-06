@@ -67,7 +67,7 @@ uv run pytest test_language_detection.py         # Run a single test file
 uv run pytest test_language_detection.py::test_bar  # Run a single test function
 ```
 
-No `tests/` directory — test files live at the project root (e.g., `test_language_detection.py`). No pytest/Black/isort/mypy config in pyproject.toml — all use defaults.
+Python tests live in `tests/`, including `tests/test_language_detection.py`. The project uses the default pytest, Black, isort, and mypy settings.
 
 ### VS Code debug
 
@@ -200,7 +200,7 @@ Model config (API keys, base URLs, model names) is NOT passed as CLI args — it
 
 #### Skip entity extraction mode
 
-When `skip_entity_extraction` is enabled (via scan config), the processor skips entity extraction/merge and only chunks documents. Set on the `kng` instance as `kng_instance.rag.lightrag.skip_entity_extraction = True` after initialization. The full scan config including this flag is persisted in `_last_scan_config` via `save_status()` and restored on auto-resume.
+When `skip_entity_extraction` is enabled (via scan config), the processor skips entity extraction and merge and only chunks documents. The scanner sets `kng_instance.rag.lightrag.skip_entity_extraction = True` after initialization. The scan configuration is persisted in `_last_scan_config` via `save_status()`.
 
 When `skip_entity_extraction` is true, both the chat completions endpoint and `KngQueryTool` automatically override `mode` to `"naive"` (chunk retrieval) since no knowledge graph exists. This ensures queries return chunk-based results instead of empty KG hits. The ChatPane does not expose a mode selector — it always sends `mode: "hybrid"` and relies on the server auto-override.
 
@@ -311,7 +311,7 @@ After `separate_content()` splits parsed content into text + multimodal items, `
 
 `kng.load_status()` reads this file on startup, restores `last_scan_start_time`, `last_scan_end_time`, `last_scan_error`, and full `ScanProgress` including per-file `FileProgress` objects. `ScanProcessManager.init_from_saved_status()` copies loaded progress into the scan_manager for the `/status` endpoint.
 
-If saved status shows `scanning: true`, the server auto-resumes the scan 2 seconds after startup (via `scan_manager.start_scan()`). The resume is a normal (non-force) scan that relies on LightRAG's document-ID deduplication to skip already-processed files.
+On startup, the server clears a saved `scanning: true` flag from a previous process. The next scan starts after a user request.
 
 ### Storage layout
 
@@ -324,7 +324,7 @@ Data is stored under `--data-dir` (default `./data`):
 
 ### Language detection
 
-RAGAnything auto-detects document language before entity extraction, so KG nodes match the source language. Configured via `AUTO_DETECT_LANGUAGE`, `LANGUAGE_DETECTION_METHOD` (auto/langdetect/simple), `DEFAULT_LANGUAGE`. See `LANGUAGE_DETECTION.md` for details.
+RAGAnything detects document language before entity extraction. Configure `AUTO_DETECT_LANGUAGE`, `LANGUAGE_DETECTION_METHOD` (auto/langdetect/simple), and `DEFAULT_LANGUAGE` in `env.example`. See `raganything/language_detection.py` for the implementation.
 
 ### Web UI
 
@@ -382,4 +382,4 @@ The chat completions endpoint uses `aquery_llm()` (not `aquery()`) which returns
 - `current_file` and `file_progress` keys from the server are relative paths without leading slash (e.g., `"subdir/file.pdf"`, `"file.pdf"`), set by `kng.py`'s `progress_callback` via `Path.relative_to(input_dir_path)`. The web UI must account for this when matching against `file.path` from `apiService.getFiles()` (which has a leading slash, e.g., `"/subdir/file.pdf"`).
 - `DocStatus` enum values in `lightrag/base.py` are lowercase (`"processed"`, `"pending"`, etc.) — always compare against lowercase strings, not `"PROCESSED"`
 - Scan config values use inverted CLI flags (`--no-image`, `--no-table`, `--no-equation`) — only appended when the feature is disabled
-- Node version for web: 20
+- Use Node.js 22.12 or newer for the web build.
