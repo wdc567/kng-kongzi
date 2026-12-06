@@ -20,14 +20,14 @@ from lightrag.utils import (
     deduplicate_and_diversify_chunks,
     process_chunks_unified,
 )
-from kng import ScanProgress
-from query_rewrite import QueryRewriteResult
-from kng_scan import (
+from kng_app.core import ScanProgress
+from kng_app.query_rewrite import QueryRewriteResult
+from kng_app.scan import (
     _find_exact_completion_chunks,
     _fuse_completion_chunks,
     _parse_completion_expanded_queries,
 )
-from kng_server_api import (
+from kng_app.api import (
     ScanProcessManager,
     _get_internal_callback_base_url,
     _infer_indicator_code_maps,
@@ -45,7 +45,7 @@ from raganything.batch import (
     _is_document_storage_healthy,
 )
 from raganything.processor import ProcessorMixin
-from retrieval_utils import (
+from kng_app.retrieval_utils import (
     attach_chunk_references,
     filter_retrieval_data_by_school_scope,
     infer_school_scopes_from_question,
@@ -586,7 +586,7 @@ def test_virtual_directory_preserves_missing_primary_indicator_number():
 
 def test_virtual_directory_uses_standard_code_when_one_file_has_multiple_codes(monkeypatch):
     monkeypatch.setattr(
-        "kng_server_api._standard_indicator_codes",
+        "kng_app.api._standard_indicator_codes",
         lambda: (
                 {"顶层设计": "1"},
                 {("顶层设计", "发展定位"): "1"},
@@ -1251,7 +1251,7 @@ def test_scan_start_never_uses_public_request_host_for_callback(monkeypatch):
         } if token == "valid-token" else None,
     )
     with TemporaryDirectory() as root, patch(
-        "kng_server_api.get_auth_db", return_value=admin_db
+        "kng_app.api.get_auth_db", return_value=admin_db
     ):
         fake_kng = _ExpandedKng(root)
         fake_kng.scanning = False
@@ -1332,7 +1332,7 @@ class _WebOnlyKng(_ExpandedKng):
 def test_web_source_returns_clickable_references():
     auth_db = _ExpandedAuthDatabase()
     with TemporaryDirectory() as root, patch(
-        "kng_server_api.get_auth_db", return_value=auth_db
+        "kng_app.api.get_auth_db", return_value=auth_db
     ):
         fake_kng = _WebOnlyKng(root)
         api, _ = create_api(fake_kng)
@@ -1388,9 +1388,9 @@ def test_expanded_web_source_never_calls_local_retrieval():
         return f"[Network Source {start_reference_id}]", [reference]
 
     with TemporaryDirectory() as root, patch(
-        "kng_server_api.get_auth_db", return_value=auth_db
+        "kng_app.api.get_auth_db", return_value=auth_db
     ), patch(
-        "kng_server_api.web_search_with_references",
+        "kng_app.api.web_search_with_references",
         side_effect=fake_web_search,
     ) as search_mock:
         fake_kng = _WebOnlyKng(root)
@@ -1488,7 +1488,7 @@ class _ScopedKng(_ExpandedKng):
 def _post_scoped_query(retrieval_mode, **extra_payload):
     auth_db = _ExpandedAuthDatabase()
     with TemporaryDirectory() as root, patch(
-        "kng_server_api.get_auth_db", return_value=auth_db
+        "kng_app.api.get_auth_db", return_value=auth_db
     ):
         fake_kng = _ScopedKng(root)
         api, _ = create_api(fake_kng)
@@ -1546,7 +1546,7 @@ def test_exact_retrieval_uses_bm25_before_vector_fallback():
             }
         ]
     )
-    with patch("kng_server_api.search_bm25_chunks", new=bm25_search):
+    with patch("kng_app.api.search_bm25_chunks", new=bm25_search):
         response, fake_kng = _post_scoped_query("exact")
 
     assert response.status_code == 200
@@ -1560,7 +1560,7 @@ def test_exact_retrieval_uses_bm25_before_vector_fallback():
 
 def test_exact_retrieval_api_never_calls_query_rewrite():
     rewrite = AsyncMock()
-    with patch("kng_server_api.rewrite_query_with_route", new=rewrite):
+    with patch("kng_app.api.rewrite_query_with_route", new=rewrite):
         response, fake_kng = _post_scoped_query("exact")
 
     assert response.status_code == 200
@@ -1632,7 +1632,7 @@ def test_scoped_expanded_retrieval_fuses_one_bm25_route():
         ]
 
     bm25_search = AsyncMock(side_effect=scoped_bm25)
-    with patch("kng_server_api.search_bm25_chunks", new=bm25_search):
+    with patch("kng_app.api.search_bm25_chunks", new=bm25_search):
         response, _ = _post_scoped_query("expanded")
 
     assert response.status_code == 200
@@ -1677,7 +1677,7 @@ def test_analysis_type_uses_backend_risk_prompt():
 def test_expanded_retrieval_api_runs_multiple_queries_and_answers_original():
     auth_db = _ExpandedAuthDatabase()
     with TemporaryDirectory() as root, patch(
-        "kng_server_api.get_auth_db", return_value=auth_db
+        "kng_app.api.get_auth_db", return_value=auth_db
     ):
         fake_kng = _ExpandedKng(root)
         fake_kng.light.rerank_model_func = AsyncMock(
@@ -1736,9 +1736,9 @@ def test_semantic_api_uses_rewritten_query_but_preserves_original_question():
         )
     )
     with TemporaryDirectory() as root, patch(
-        "kng_server_api.get_auth_db", return_value=auth_db
-    ), patch("kng_server_api.rewrite_query_with_route", new=rewrite), patch(
-        "kng_server_api._retrieve_graph_route", new=AsyncMock()
+        "kng_app.api.get_auth_db", return_value=auth_db
+    ), patch("kng_app.api.rewrite_query_with_route", new=rewrite), patch(
+        "kng_app.api._retrieve_graph_route", new=AsyncMock()
     ) as graph_retrieval:
         fake_kng = _ExpandedKng(root)
         api, _ = create_api(fake_kng)
@@ -1783,8 +1783,8 @@ def test_semantic_retrieval_fuses_vector_and_bm25_routes():
         }
     )
     with TemporaryDirectory() as root, patch(
-        "kng_server_api.get_auth_db", return_value=auth_db
-    ), patch("kng_server_api._retrieve_bm25_route", new=bm25_retrieval):
+        "kng_app.api.get_auth_db", return_value=auth_db
+    ), patch("kng_app.api._retrieve_bm25_route", new=bm25_retrieval):
         fake_kng = _ExpandedKng(root)
         api, _ = create_api(fake_kng)
         app = FastAPI()
@@ -1848,7 +1848,7 @@ def test_strip_thinking_from_conversation_history():
 def test_expanded_retrieval_with_zero_results_returns_no_evidence_directly():
     auth_db = _ExpandedAuthDatabase()
     with TemporaryDirectory() as root, patch(
-        "kng_server_api.get_auth_db", return_value=auth_db
+        "kng_app.api.get_auth_db", return_value=auth_db
     ):
         fake_kng = _ExpandedKng(root)
         fake_kng.light.aquery_data = AsyncMock(
@@ -1891,7 +1891,7 @@ def test_expanded_retrieval_with_zero_results_returns_no_evidence_directly():
 def test_semantic_graph_route_fuses_vector_and_graph_then_reranks_once():
     auth_db = _ExpandedAuthDatabase()
     with TemporaryDirectory() as root, patch(
-        "kng_server_api.get_auth_db", return_value=auth_db
+        "kng_app.api.get_auth_db", return_value=auth_db
     ):
         fake_kng = _ExpandedKng(root)
         fake_kng.light.route_to_graph = True
@@ -1942,9 +1942,9 @@ def test_semantic_need_graph_false_never_runs_graph_retrieval():
     )
     graph_retrieval = AsyncMock()
     with TemporaryDirectory() as root, patch(
-        "kng_server_api.get_auth_db", return_value=auth_db
-    ), patch("kng_server_api.rewrite_query_with_route", new=rewrite), patch(
-        "kng_server_api._retrieve_graph_route", new=graph_retrieval
+        "kng_app.api.get_auth_db", return_value=auth_db
+    ), patch("kng_app.api.rewrite_query_with_route", new=rewrite), patch(
+        "kng_app.api._retrieve_graph_route", new=graph_retrieval
     ):
         fake_kng = _ExpandedKng(root)
         api, _ = create_api(fake_kng)
@@ -1975,9 +1975,9 @@ def test_chunk_only_mode_suppresses_graph_route_even_when_rewrite_requests_it():
     )
     graph_retrieval = AsyncMock()
     with TemporaryDirectory() as root, patch(
-        "kng_server_api.get_auth_db", return_value=auth_db
-    ), patch("kng_server_api.rewrite_query_with_route", new=rewrite), patch(
-        "kng_server_api._retrieve_graph_route", new=graph_retrieval
+        "kng_app.api.get_auth_db", return_value=auth_db
+    ), patch("kng_app.api.rewrite_query_with_route", new=rewrite), patch(
+        "kng_app.api._retrieve_graph_route", new=graph_retrieval
     ):
         fake_kng = _ExpandedKng(root)
         fake_kng._last_scan_config = {"skip_entity_extraction": True}
@@ -2004,7 +2004,7 @@ def test_chunk_only_mode_suppresses_graph_route_even_when_rewrite_requests_it():
 def test_expanded_graph_route_adds_one_graph_recall_to_vector_expansions():
     auth_db = _ExpandedAuthDatabase()
     with TemporaryDirectory() as root, patch(
-        "kng_server_api.get_auth_db", return_value=auth_db
+        "kng_app.api.get_auth_db", return_value=auth_db
     ):
         fake_kng = _ExpandedKng(root)
         fake_kng.light.route_to_graph = True
@@ -2047,7 +2047,7 @@ def test_expanded_graph_route_adds_one_graph_recall_to_vector_expansions():
 def test_expanded_retrieval_excludes_self_assessment_before_answering():
     auth_db = _ExpandedAuthDatabase()
     with TemporaryDirectory() as root, patch(
-        "kng_server_api.get_auth_db", return_value=auth_db
+        "kng_app.api.get_auth_db", return_value=auth_db
     ):
         fake_kng = _ExpandedKng(root)
         fake_kng.light.include_excluded_chunk = True

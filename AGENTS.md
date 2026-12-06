@@ -87,12 +87,12 @@ Input files → MinerU/Docling parser → RAGAnything (chunking + multimodal) �
 
 | File | Role |
 |------|------|
-| `kng.py` | Core `kng` class: RAG init, scan orchestration, querying, file/document management, bot/agent integration |
-| `kng_server.py` | FastAPI entry point: arg parsing, `kng` init, app assembly, uvicorn |
-| `kng_server_api.py` | All REST/WebSocket endpoints + `ScanProcessManager` (subprocess lifecycle) |
-| `kng_server_web.py` | Web serving: httpx reverse proxy (dev) or static SPA mount (prod) |
-| `kng_scan.py` | Standalone subprocess scanner: runs `kng.scan()`, reports progress via HTTP callback. Also supports `--completion-mode` for temporary KB queries with `run_completion()` |
-| `kng_bot_tools.py` | Nanobot agent tools: 14 tools in 6 categories. **Query & Search**: `kng_query`, `kng_query_file` — both accept `knowledge_source`, `top_k`, `response_type`, `user_prompt`, `enable_rerank` QueryParam fields. `kng_query_file` auto-processes unindexed files (checks `doc_status`, calls `process_document_complete_lightrag_api()` if not `processed`, then queries with post-filtering by `file_path`). **Status & Scan**: `kng_status`, `kng_scan`, `kng_scan_cancel`. **File Ops**: `kng_list_files`, `kng_file_preview`, `kng_file_manage`. **Chunks**: `kng_list_documents`, `kng_chunks`. **KG**: `kng_entity`, `kng_relation`, `kng_graph`. **Config**: `kng_config`. `kng_query` auto-overrides mode to `"naive"` when `skip_entity_extraction` is true. AGENTS.md in bot workspace enforces `kng_query` as primary knowledge source and prohibits file tools (grep/glob/read_file) for answering questions. |
+| `kng_app/core.py` | Core `kng` class: RAG init, scan orchestration, querying, file/document management, bot/agent integration |
+| `kng_app/server.py` | FastAPI entry point: arg parsing, `kng` init, app assembly, uvicorn |
+| `kng_app/api.py` | All REST/WebSocket endpoints + `ScanProcessManager` (subprocess lifecycle) |
+| `kng_app/web.py` | Web serving: httpx reverse proxy (dev) or static SPA mount (prod) |
+| `kng_app/scan.py` | Standalone subprocess scanner: runs `kng.scan()`, reports progress via HTTP callback. Also supports `--completion-mode` for temporary KB queries with `run_completion()` |
+| `kng_app/bot_tools.py` | Nanobot agent tools: 14 tools in 6 categories. **Query & Search**: `kng_query`, `kng_query_file` — both accept `knowledge_source`, `top_k`, `response_type`, `user_prompt`, `enable_rerank` QueryParam fields. `kng_query_file` auto-processes unindexed files (checks `doc_status`, calls `process_document_complete_lightrag_api()` if not `processed`, then queries with post-filtering by `file_path`). **Status & Scan**: `kng_status`, `kng_scan`, `kng_scan_cancel`. **File Ops**: `kng_list_files`, `kng_file_preview`, `kng_file_manage`. **Chunks**: `kng_list_documents`, `kng_chunks`. **KG**: `kng_entity`, `kng_relation`, `kng_graph`. **Config**: `kng_config`. `kng_query` auto-overrides mode to `"naive"` when `skip_entity_extraction` is true. AGENTS.md in bot workspace enforces `kng_query` as primary knowledge source and prohibits file tools (grep/glob/read_file) for answering questions. |
 | `raganything/` | Forked RAGAnything: `processor.py` (doc pipeline), `parser.py` (MinerU/Docling), `batch.py` (batch processing), `modalprocessors.py` (images/tables/equations), `query.py` |
 | `lightrag/` | Forked LightRAG: `lightrag.py` (KG engine), `operate.py` (entity/relation ops), `llm/openai.py` (OpenAI client with caching), `kg/` (storage backends) |
 
@@ -100,7 +100,7 @@ Input files → MinerU/Docling parser → RAGAnything (chunking + multimodal) �
 
 Scans run out-of-process to avoid blocking the server:
 
-1. `POST /scan/start` → `ScanProcessManager` spawns `kng_scan.py` as a child process
+1. `POST /scan/start` → `ScanProcessManager` spawns `python -m kng_app.scan` as a child process
 2. `kng_scan.py` creates its own `kng` instance and runs the scan pipeline
 3. Progress is reported via HTTP POST callbacks to `/scan/progress/callback/{session_id}`
 4. On completion, the server reinitializes its `kng` instance to load fresh data
@@ -109,7 +109,7 @@ Both `kng_server.py` and `kng_scan.py` watch stdin — when the parent closes th
 
 ### Completion subprocess architecture
 
-The `/v1/chats_openai/{chat_id}/completions` endpoint (file-based KB query) spawns `kng_scan.py --completion-mode` as a subprocess. Supports two modes:
+The `/v1/chats_openai/{chat_id}/completions` endpoint (file-based KB query) spawns `python -m kng_app.scan --completion-mode` as a subprocess. Supports two modes:
 
 #### Upload mode (temp dirs)
 
@@ -118,7 +118,7 @@ When files are uploaded via the request, the server creates isolated temp direct
 1. Client sends multipart request (uploaded files + optional `data` JSON with messages)
 2. Server creates a single temp dir (`/tmp/kng_completion_xxx/`) with `input/` and `data/` subdirs
 3. Uploaded files are saved to `input/`; `file_paths` references are copied from `kng_instance.input_dir` into `input/`
-4. Server spawns `kng_scan.py <temp_input_dir> --data-dir <temp_data_dir> --completion-mode ...`
+4. Server spawns `python -m kng_app.scan <temp_input_dir> --data-dir <temp_data_dir> --completion-mode ...`
 5. Subprocess creates a `kng` instance, runs chunk-only scan (`is_force=True`, `skip_entity_extraction=True`, `parser="docling"`, multimodal disabled), then queries with `aquery_llm(mode="naive")`
 6. LLM streaming chunks are sent via HTTP POST callbacks to `/completions/callback/{session_id}`
 7. Server relays callbacks through an `asyncio.Queue` → SSE generator to the client
@@ -129,7 +129,7 @@ When files are uploaded via the request, the server creates isolated temp direct
 When only `file_paths` are provided (no uploads), the server uses the real `input_dir` and `data_dir` directly — no temp files, no cleanup. This lets the subprocess query existing knowledge graph data.
 
 1. Server validates that no scan is currently running (HTTP 409 if scanning — concurrent writes to `data_dir` would corrupt storage since LightRAG locks are per-process, not cross-process)
-2. Server spawns `kng_scan.py <real_input_dir> --data-dir <real_data_dir> --completion-mode --completion-file-paths ...`
+2. Server spawns `python -m kng_app.scan <real_input_dir> --data-dir <real_data_dir> --completion-mode --completion-file-paths ...`
 3. Subprocess checks each file against `doc_status.get_doc_by_file_path()`:
    - All files already `processed` (lowercase — `DocStatus` enum values are lowercase, e.g., `DocStatus.PROCESSED == "processed"`) → skip scan entirely, query directly
    - Some files unprocessed → build temp input_dir with symlinks to only those files, run `scan(is_force=False)` (incremental)
@@ -149,7 +149,7 @@ All temp data is isolated per request. Server owns `temp_root` and cleans it up 
 
 #### Subprocess cleanup safety
 
-`kng_scan.py` has `_completion_temp_dirs` tracking for atexit cleanup. `_cleanup_completion_temp_dirs()` runs synchronously before `_kill_process_group()` in both `atexit` and `_exit_on_stdin_close` paths. When `data_dir` is provided by the server (normal case), the subprocess doesn't need to clean it — the server handles it. The atexit cleanup is a fallback for when the subprocess creates its own temp dir.
+`kng_app/scan.py` has `_completion_temp_dirs` tracking for atexit cleanup. `_cleanup_completion_temp_dirs()` runs synchronously before `_kill_process_group()` in both `atexit` and `_exit_on_stdin_close` paths. When `data_dir` is provided by the server (normal case), the subprocess doesn't need to clean it — the server handles it. The atexit cleanup is a fallback for when the subprocess creates its own temp dir.
 
 #### Callback relay
 
@@ -191,7 +191,7 @@ Scan config flows through the same three layers as regular scans, but with `--co
 Scan config (enable_image/table/equation, parser, mineru_api_url, docling_api_url) flows through three layers:
 
 1. **Web UI** → `POST /api/scan/start` body (JSON fields like `enable_image`, `mineru_api_url`)
-2. **Server API** (`kng_server_api.py`) → extracts fields, passes as `--no-image`/`--parser`/`--mineru-api-url` CLI flags to `kng_scan.py` subprocess; also sets `MINERU_API_URL`/`DOCLING_API_URL` env vars
+2. **Server API** (`kng_app/api.py`) → extracts fields, passes as `--no-image`/`--parser`/`--mineru-api-url` CLI flags to `kng_scan.py` subprocess; also sets `MINERU_API_URL`/`DOCLING_API_URL` env vars
 3. **Subprocess** (`kng_scan.py`) → parses CLI args, passes to `kng()` constructor → `RAGAnythingConfig`
 
 For completion mode, the same config is passed with `--completion-*` prefixed flags (`--completion-no-image`, `--completion-file-paths`, etc.).
@@ -227,7 +227,7 @@ BotPane supports uploading local files for bot Q&A. Uploaded files are processed
 5. After task completes, `_cleanup_uploads()` removes uploaded files
 6. On WS disconnect, `_cleanup_session_uploads()` removes all remaining uploads for the session
 
-`run_bot_task()` in `kng.py` accepts `media_paths: list[str] | None` parameter, passed as `media` to `process_direct()`. This is separate from `context_files` (which references existing KnG input_dir files via SOUL.md injection).
+`run_bot_task()` in `kng_app/core.py` accepts `media_paths: list[str] | None` parameter, passed as `media` to `process_direct()`. This is separate from `context_files` (which references existing KnG input_dir files via SOUL.md injection).
 
 ### QueryParam passthrough
 
@@ -363,9 +363,9 @@ Progress is also shown during `file_paths` completion mode when unprocessed file
 
 #### Overall progress calculation
 
-`overall_progress` in `kng.py` uses a weighted formula: `completed_base_progress` (60% weight for fully-processed files) + `current_file_extra_progress` (fractional progress within the current file's 60% share) + `multimodal_base_progress` (40% weight, aggregated across all files' `multimodal_completed/multimodal_total`). When `processed_files + failed_files >= total_files`, `overall_progress` is set to 100% directly. On scan completion, the `finally` block sets `overall_progress = 100.0` and `save_status()` persists it.
+`overall_progress` in `kng_app/core.py` uses a weighted formula: `completed_base_progress` (60% weight for fully-processed files) + `current_file_extra_progress` (fractional progress within the current file's 60% share) + `multimodal_base_progress` (40% weight, aggregated across all files' `multimodal_completed/multimodal_total`). When `processed_files + failed_files >= total_files`, `overall_progress` is set to 100% directly. On scan completion, the `finally` block sets `overall_progress = 100.0` and `save_status()` persists it.
 
-`kng_server_api.py` has a `_scan_completed` flag on `ScanProcessManager` — set when the "complete" callback arrives, reset on scan start. Subsequent "progress" callbacks are ignored after this flag is set, preventing a race condition where late progress updates overwrite 100% back to ~60%.
+`kng_app/api.py` has a `_scan_completed` flag on `ScanProcessManager` — set when the "complete" callback arrives, reset on scan start. Subsequent "progress" callbacks are ignored after this flag is set, preventing a race condition where late progress updates overwrite 100% back to ~60%.
 
 #### Chat context (references)
 
@@ -379,7 +379,7 @@ The chat completions endpoint uses `aquery_llm()` (not `aquery()`) which returns
 - The server binds a socket before creating the app (for the Go service's port allocation pattern)
 - Chat completions endpoint is OpenAI-compatible (streaming SSE) for integration with the Desktop app; accepts `knowledge_source` param (kg/web/both)
 - `create_api()` returns `(FastAPI, ScanProcessManager)` — not just the app
-- `current_file` and `file_progress` keys from the server are relative paths without leading slash (e.g., `"subdir/file.pdf"`, `"file.pdf"`), set by `kng.py`'s `progress_callback` via `Path.relative_to(input_dir_path)`. The web UI must account for this when matching against `file.path` from `apiService.getFiles()` (which has a leading slash, e.g., `"/subdir/file.pdf"`).
+- `current_file` and `file_progress` keys from the server are relative paths without leading slash (e.g., `"subdir/file.pdf"`, `"file.pdf"`), set by `kng_app/core.py`'s `progress_callback` via `Path.relative_to(input_dir_path)`. The web UI must account for this when matching against `file.path` from `apiService.getFiles()` (which has a leading slash, e.g., `"/subdir/file.pdf"`).
 - `DocStatus` enum values in `lightrag/base.py` are lowercase (`"processed"`, `"pending"`, etc.) — always compare against lowercase strings, not `"PROCESSED"`
 - Scan config values use inverted CLI flags (`--no-image`, `--no-table`, `--no-equation`) — only appended when the feature is disabled
 - Use Node.js 22.12 or newer for the web build.

@@ -8,7 +8,7 @@ from typing import Optional, List, Dict, Any
 from datetime import datetime
 import os
 from dotenv import load_dotenv
-from auth_db import get_auth_db
+from .auth_db import get_auth_db
 
 load_dotenv()
 

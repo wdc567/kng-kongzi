@@ -10,7 +10,7 @@ from nanobot.agent import AgentLoop
 from nanobot.agent.tools.base import Tool, tool_parameters
 
 if TYPE_CHECKING:
-    from kng import kng as KngInstance
+    from .core import kng as KngInstance
 
 # File extensions for text preview (matches server's /files/preview endpoint)
 _TEXT_EXTENSIONS = frozenset({

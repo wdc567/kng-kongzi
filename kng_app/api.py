@@ -27,17 +27,17 @@ import tempfile
 import signal
 from pathlib import Path
 from contextlib import contextmanager
-from kng import kng, ScanProgress, FileProgress
-from chat_db import get_chat_db
-from auth_db import PasswordResetError, RegistrationInviteError, get_auth_db
-from office_file_converter import canonical_material_filename
-from query_rewrite import rewrite_query_with_route
-from evaluation_prompt import (
+from .core import kng, ScanProgress, FileProgress
+from .chat_db import get_chat_db
+from .auth_db import PasswordResetError, RegistrationInviteError, get_auth_db
+from .office_file_converter import canonical_material_filename
+from .query_rewrite import rewrite_query_with_route
+from .evaluation_prompt import (
     build_analysis_prompt,
     find_evaluation_rules_json,
     load_evaluation_rules_json,
 )
-from retrieval_utils import (
+from .retrieval_utils import (
     attach_chunk_references,
     filter_retrieval_data_by_school_scope,
     is_retrieval_free_chat,
@@ -45,13 +45,10 @@ from retrieval_utils import (
     sanitize_retrieval_data,
     select_exact_chunks,
 )
-from bm25_index import rebuild_bm25_index, search_bm25_chunks
+from .bm25_index import rebuild_bm25_index, search_bm25_chunks
 
 # Define constants for the parsing script
-current_dir = os.path.dirname(os.path.abspath(__file__))
-ROOT_DIR = os.path.dirname(current_dir)  # kng_v1
-KNG_SCRIPT = os.path.join(current_dir, "kng.py")
-KNG_SCAN_SCRIPT = os.path.join(current_dir, "kng_scan.py")
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_INTERNAL_CALLBACK_URL = "http://127.0.0.1:50000"
 
 app_start_time = time.time()
@@ -196,7 +193,7 @@ def _standard_indicator_codes() -> tuple[
     dict[tuple[str, str, str], str],
 ]:
     """Load authoritative hierarchy codes from evaluation_rules.json."""
-    rules_path = find_evaluation_rules_json(current_dir)
+    rules_path = find_evaluation_rules_json(PROJECT_ROOT)
     if rules_path is None:
         return {}, {}, {}
     try:
@@ -645,8 +642,7 @@ class ScanProcessManager:
             "KNG_EMBED_MAX_TOKEN_SIZE": str(embedding_params.get("max_token_size") or 8192),
         })
 
-        project_root = Path(__file__).parent
-        local_mineru_config = project_root / "mineru.json"
+        local_mineru_config = PROJECT_ROOT / "mineru.json"
         if local_mineru_config.exists() and not env.get("MINERU_TOOLS_CONFIG_JSON"):
             env["MINERU_TOOLS_CONFIG_JSON"] = str(local_mineru_config)
             logger.info(f"Set MINERU_TOOLS_CONFIG_JSON to {local_mineru_config}")
@@ -781,7 +777,7 @@ class ScanProcessManager:
             # All model configuration is passed via environment variables
             cmd = [
                 sys.executable,
-                KNG_SCAN_SCRIPT,
+                "-m", "kng_app.scan",
                 self.kng_instance.input_dir,
                 "--data-dir", self.kng_instance.data_dir,
             ]
@@ -825,7 +821,7 @@ class ScanProcessManager:
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 env=scan_env,
-                cwd=current_dir,
+                cwd=PROJECT_ROOT,
             )
             if sys.platform == 'win32':
                 # CREATE_NEW_PROCESS_GROUP makes the child a new process group on Windows
@@ -2877,7 +2873,7 @@ def create_api(kng_instance: kng) -> FastAPI:
                         "get_evaluation_point_excel_files",
                         lambda: [],
                     )(),
-                    project_root=Path(__file__).resolve().parent,
+                    project_root=PROJECT_ROOT,
                 )
 
             # When scan is "chunk only" (skip_entity_extraction), there is no knowledge graph.
@@ -4710,7 +4706,7 @@ User Question: {question}"""
 
             cmd = [
                 sys.executable,
-                KNG_SCAN_SCRIPT,
+                "-m", "kng_app.scan",
                 completion_input_dir,
                 "--data-dir", completion_data_dir,
                 "--completion-mode",
@@ -4791,7 +4787,7 @@ User Question: {question}"""
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 env=scan_manager._get_env_config(),
-                cwd=current_dir,
+                cwd=PROJECT_ROOT,
             )
             if sys.platform == 'win32':
                 popen_kwargs['creationflags'] = 0x00000200

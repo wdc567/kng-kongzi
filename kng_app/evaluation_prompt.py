@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from lightrag.utils import logger
-from office_file_converter import canonical_material_filename
+from .office_file_converter import canonical_material_filename
 
 
 _DECISION_PROMPT = """请对以下材料进行决策辅助分析，从以下五个维度进行评估：

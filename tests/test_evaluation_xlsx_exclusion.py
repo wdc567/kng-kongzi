@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from kng import kng
+from kng_app.core import kng
 from raganything.batch import BatchMixin
 
 

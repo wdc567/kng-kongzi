@@ -6,16 +6,22 @@ KnG 是一个文档知识库。它可以解析本地文件、建立向量索引�
 
 ~~~text
 kng-kongzi/
-├── kng_server.py          # FastAPI 服务入口，配置模型并启动 Web 服务
-├── kng_server_api.py      # 扫描、文件管理、图谱和问答接口
-├── kng_server_web.py      # Web 静态资源和 Vite 开发代理
-├── kng.py                 # 知识库初始化、文档处理和查询编排
-├── kng_scan.py            # 独立扫描子进程和进度回调
-├── bm25_index.py         # 关键词索引
-├── query_rewrite.py      # 查询改写
-├── retrieval_utils.py    # 召回结果合并、筛选和引用处理
-├── auth_db.py            # 用户、权限和登录会话
-├── chat_db.py            # 对话记录的 MySQL 存储
+├── kng_server.py          # Web 启动入口
+├── kng.py                 # 独立命令行入口
+├── kng_scan.py            # 独立扫描入口
+├── admin_recovery.py      # 管理员密码恢复入口
+├── office_file_converter.py # 旧版 Office 转换入口
+├── kng_app/               # KnG 后端实现
+│   ├── server.py         # 服务启动和应用组装
+│   ├── api.py            # 扫描、文件管理、图谱和问答接口
+│   ├── web.py            # Web 静态资源和 Vite 开发代理
+│   ├── core.py           # 知识库初始化、文档处理和查询编排
+│   ├── scan.py           # 扫描子进程和进度回调
+│   ├── bm25_index.py     # 关键词索引
+│   ├── query_rewrite.py  # 查询改写
+│   ├── retrieval_utils.py # 召回结果合并、筛选和引用处理
+│   ├── auth_db.py        # 用户、权限和登录会话
+│   └── chat_db.py        # 对话记录的 MySQL 存储
 ├── raganything/          # 文档解析、分块和多模态处理
 ├── lightrag/             # 实体关系提取、图谱检索和存储适配
 │   └── kg/               # NanoVectorDB、Qdrant、JSON 和 NetworkX

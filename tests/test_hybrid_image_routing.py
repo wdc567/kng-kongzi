@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from PIL import Image
 from pypdf import PdfReader
 
-from kng import get_scan_supported_extensions
+from kng_app.core import get_scan_supported_extensions
 from raganything.batch import _is_document_storage_healthy
 from raganything.parser import HybridParser, Parser
 from raganything.processor import ProcessorMixin

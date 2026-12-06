@@ -4,7 +4,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from office_file_converter import (
+from kng_app.office_file_converter import (
     canonical_material_filename,
     convert_legacy_office_files,
 )

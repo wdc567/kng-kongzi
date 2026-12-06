@@ -1,4 +1,4 @@
-from admin_recovery import (
+from kng_app.admin_recovery import (
     EmergencyRecoveryError,
     reset_admin_password,
     select_admin,

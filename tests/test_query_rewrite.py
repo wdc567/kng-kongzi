@@ -1,6 +1,6 @@
 import pytest
 
-from query_rewrite import rewrite_query, rewrite_query_with_route
+from kng_app.query_rewrite import rewrite_query, rewrite_query_with_route
 
 
 @pytest.mark.asyncio

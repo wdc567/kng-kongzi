@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from bm25_index import (
+from kng_app.bm25_index import (
     BM25ChunkIndex,
     ensure_bm25_index,
     rebuild_bm25_index,

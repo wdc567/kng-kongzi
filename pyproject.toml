@@ -75,4 +75,4 @@ url = "https://download.pytorch.org/whl/cu118"
 explicit = true
 
 [tool.setuptools.packages.find]
-include = ["raganything*", "lightrag*"]
+include = ["kng_app*", "raganything*", "lightrag*"]

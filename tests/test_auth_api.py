@@ -4,9 +4,9 @@ from unittest.mock import patch
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from auth_db import RegistrationInviteError, hash_password, verify_password
-from kng import ScanProgress
-from kng_server_api import create_api
+from kng_app.auth_db import RegistrationInviteError, hash_password, verify_password
+from kng_app.core import ScanProgress
+from kng_app.api import create_api
 
 
 class _FakeAuthDatabase:
@@ -110,7 +110,7 @@ class _FakeAuthDatabase:
     def reset_password_with_code(self, username, code, new_password):
         user = next((item for item in self.users if item["username"] == username), None)
         if not user or self.reset_codes.get(user["id"]) != code:
-            from auth_db import PasswordResetError
+            from kng_app.auth_db import PasswordResetError
 
             raise PasswordResetError("用户名或重置码无效，或重置码已过期")
         self.reset_codes.pop(user["id"], None)
@@ -247,7 +247,7 @@ def test_password_hash_is_salted_and_verifiable():
 def test_auth_http_flow_and_protected_api():
     fake_db = _FakeAuthDatabase()
     with TemporaryDirectory() as root, patch(
-        "kng_server_api.get_auth_db", return_value=fake_db
+        "kng_app.api.get_auth_db", return_value=fake_db
     ):
         api, _ = create_api(_FakeKng(root))
         app = FastAPI()

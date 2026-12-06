@@ -32,8 +32,8 @@ KnG 是一个面向本地文件目录的文档知识库系统。系统将输入�
 
 ```mermaid
 flowchart LR
-    UI[React Web UI] --> API[FastAPI / kng_server_api.py]
-    API --> SCAN[kng_scan.py 扫描子进程]
+    UI[React Web UI] --> API[FastAPI / kng_app/api.py]
+    API --> SCAN[kng_app.scan 扫描子进程]
     SCAN --> ROUTER[Hybrid Parser]
     ROUTER --> MINERU[MinerU\nPDF 等格式]
     ROUTER --> DOCLING[Docling\nWord/PPT/HTML]
@@ -60,10 +60,10 @@ flowchart LR
 
 | 模块 | 职责 |
 | --- | --- |
-| `kng_server.py` | 读取启动参数、初始化 KnG、组装 FastAPI、启动 Uvicorn |
-| `kng_server_api.py` | REST/SSE/WebSocket 接口、扫描子进程管理、检索编排、文件和标注接口 |
-| `kng_scan.py` | 在独立进程中执行扫描或临时文件问答，并向主服务回报进度 |
-| `kng.py` | KnG 核心对象、RAG 初始化、扫描调度、状态持久化、查询入口 |
+| `kng_app/server.py` | 读取启动参数、初始化 KnG、组装 FastAPI、启动 Uvicorn |
+| `kng_app/api.py` | REST/SSE/WebSocket 接口、扫描子进程管理、检索编排、文件和标注接口 |
+| `kng_app/scan.py` | 在独立进程中执行扫描或临时文件问答，并向主服务回报进度 |
+| `kng_app/core.py` | KnG 核心对象、RAG 初始化、扫描调度、状态持久化、查询入口 |
 | `raganything/parser.py` | MinerU、Docling 及 HybridParser 路由 |
 | `raganything/batch.py` | 文件发现、过滤、增量预检、并发处理和删除文件清理 |
 | `raganything/processor.py` | 内容标准化、切块、文本和多模态内容入库 |
@@ -318,7 +318,7 @@ KNG_VECTOR_STORAGE=NanoVectorDBStorage
 点击解析后，主服务不直接执行耗时扫描，而是启动：
 
 ```text
-kng_scan.py <input_dir> --data-dir <data_dir> ...
+python -m kng_app.scan <input_dir> --data-dir <data_dir> ...
 ```
 
 主服务负责：
@@ -369,7 +369,7 @@ data/kng_status/status.json
 建议生产部署同时采用以下保护：
 
 - 操作前创建服务器快照或完整数据备份；
-- 确认没有正在运行的 `kng_scan.py`；
+- 确认没有正在运行的 `kng_app.scan` 或 `kng_scan.py`；
 - 记录操作人和执行时间；
 - 强制解析期间禁止上传或修改输入文件；
 - 完成后核对总文件数、失败数和检索结果。

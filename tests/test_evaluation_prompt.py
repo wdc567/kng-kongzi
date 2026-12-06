@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import pandas as pd
 
-from evaluation_prompt import build_analysis_prompt
+from kng_app.evaluation_prompt import build_analysis_prompt
 
 
 def _write_rules(path: Path) -> None:

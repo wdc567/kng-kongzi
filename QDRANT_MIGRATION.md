@@ -126,7 +126,7 @@ the three vector stores move to Qdrant.
 ## Server sequence after the current scan finishes
 
 1. Confirm the scan is complete and create an Alibaba Cloud snapshot.
-2. `systemctl stop kng.service` and confirm no `kng_scan.py` process remains.
+2. `systemctl stop kng.service` and confirm no `kng_app.scan` or `kng_scan.py` process remains.
 3. Upload the changed code with WinSCP and run `uv sync`.
 4. Start and secure Qdrant with persistent storage; confirm `/collections`.
 5. Run the migration first with `--dry-run`, then without it.
