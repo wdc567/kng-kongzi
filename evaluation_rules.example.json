@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "points": [
+    {
+      "point_code": "1.1.1.1",
+      "point_index": 1,
+      "first_name": "示例维度",
+      "second_name": "示例类别",
+      "third_code": "1.1.1",
+      "third_name": "示例指标",
+      "requirement": "检查材料是否明确写出责任分工。",
+      "is_key": false,
+      "note": ""
+    }
+  ],
+  "special_sections": []
+}

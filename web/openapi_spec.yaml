@@ -1,0 +1,645 @@
+openapi: 3.0.0
+info:
+  title: KNG 知识图谱管理平台 API
+  description: KNG知识图谱管理平台的API接口文档，包含本地API和动态端口API
+  version: 1.0.0
+servers:
+  - url: http://localhost:8000
+    description: 主服务器
+  - url: http://localhost:{port}
+    description: 动态端口服务器
+    variables:
+      port:
+        enum:
+          - '8001'
+          - '8002'
+          - '8003'
+          - '8004'
+          - '8005'
+        default: '8001'
+        description: 知识库实例的动态端口号
+tags:
+  - name: Local API
+    description: 本地API，通过主服务器访问
+  - name: Dynamic Port API
+    description: 动态端口API，通过各知识库实例的动态端口访问
+paths:
+  # Local API endpoints
+  /api/folders:
+    get:
+      summary: 获取所有文件夹列表
+      description: 获取系统中所有知识库文件夹的列表
+      tags:
+        - Local API
+      responses:
+        '200':
+          description: 成功获取文件夹列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                      description: 文件夹名称
+                    port:
+                      type: integer
+                      description: 服务端口（如果服务正在运行），否则为null
+    post:
+      summary: 创建新文件夹
+      description: 创建一个新的知识库文件夹
+      tags:
+        - Local API
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  description: 要创建的文件夹名称
+              required:
+                - name
+      responses:
+        '200':
+          description: 文件夹创建成功
+        '400':
+          description: 请求参数错误
+  /api/server/{folderName}/start:
+    post:
+      summary: 启动文件夹服务
+      description: 启动指定文件夹的服务
+      tags:
+        - Local API
+      parameters:
+        - name: folderName
+          in: path
+          required: true
+          description: 文件夹名称
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 服务启动成功
+        '404':
+          description: 文件夹不存在
+  /api/server/{folderName}/stop:
+    post:
+      summary: 停止文件夹服务
+      description: 停止指定文件夹的服务
+      tags:
+        - Local API
+      parameters:
+        - name: folderName
+          in: path
+          required: true
+          description: 文件夹名称
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 服务停止成功
+        '404':
+          description: 文件夹不存在
+  /api/files/{folderName}:
+    get:
+      summary: 获取文件夹中的文件列表
+      description: 获取指定文件夹中的所有文件列表
+      tags:
+        - Local API
+      parameters:
+        - name: folderName
+          in: path
+          required: true
+          description: 文件夹名称
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 成功获取文件列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  files:
+                    type: array
+                    items:
+                      type: string
+                    description: 文件名列表
+                required:
+                  - files
+  /api/preview/{folderName}:
+    get:
+      summary: 预览文件内容
+      description: 颍览指定文件夹中的文件内容
+      tags:
+        - Local API
+      parameters:
+        - name: folderName
+          in: path
+          required: true
+          description: 文件夹名称
+          schema:
+            type: string
+        - name: file_path
+          in: query
+          required: true
+          description: 文件路径
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 成功获取文件预览
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                    enum: [text, html, pdf, image, unknown, error]
+                    description: 文件类型
+                  content:
+                    type: string
+                    description: 文件内容（对于文本/HTML类型）
+                  url:
+                    type: string
+                    description: 文件URL（对于PDF/图像类型）
+                  message:
+                    type: string
+                    description: 错误消息（对于错误类型）
+  /api/graph/{folderName}:
+    get:
+      summary: 获取知识图谱数据
+      description: 获取指定文件夹的知识图谱数据
+      tags:
+        - Local API
+      parameters:
+        - name: folderName
+          in: path
+          required: true
+          description: 文件夹名称
+          schema:
+            type: string
+        - name: file_path
+          in: query
+          required: false
+          description: 特定文件路径（可选）
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 成功获取图谱数据
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  nodes:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          description: 节点ID
+                        label:
+                          type: string
+                          description: 节点标签
+                        title:
+                          type: string
+                          description: 节点标题
+                        group:
+                          type: string
+                          description: 节点分组
+                        description:
+                          type: string
+                          description: 节点描述
+                      required:
+                        - id
+                        - label
+                    description: 节点列表
+                  edges:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        from:
+                          type: string
+                          description: 源节点ID
+                        to:
+                          type: string
+                          description: 目标节点ID
+                        label:
+                          type: string
+                          description: 边标签
+                        title:
+                          type: string
+                          description: 边标题
+                      required:
+                        - from
+                        - to
+                    description: 边列表
+  /api/cypher/{folderName}:
+    get:
+      summary: 获取Cypher查询语句
+      description: 获取指定文件夹的Cypher查询语句
+      tags:
+        - Local API
+      parameters:
+        - name: folderName
+          in: path
+          required: true
+          description: 文件夹名称
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 成功获取Cypher查询
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  cypher:
+                    type: string
+                    description: Cypher查询语句
+                required:
+                  - cypher
+  /api/prompt/{folderName}:
+    get:
+      summary: 获取系统提示词
+      description: 获取指定文件夹的系统提示词
+      tags:
+        - Local API
+      parameters:
+        - name: folderName
+          in: path
+          required: true
+          description: 文件夹名称
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 成功获取系统提示词
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  prompt:
+                    type: string
+                    description: 系统提示词内容
+                required:
+                  - prompt
+    post:
+      summary: 保存系统提示词
+      description: 保存或更新指定文件夹的系统提示词
+      tags:
+        - Local API
+      parameters:
+        - name: folderName
+          in: path
+          required: true
+          description: 文件夹名称
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                prompt:
+                  type: string
+                  description: 要保存的系统提示词内容
+              required:
+                - prompt
+      responses:
+        '200':
+          description: 系统提示词保存成功
+  /api/chunks/{folderName}:
+    get:
+      summary: 获取文件块列表
+      description: 获取指定文件的文件块列表
+      tags:
+        - Local API
+      parameters:
+        - name: folderName
+          in: path
+          required: true
+          description: 文件夹名称
+          schema:
+            type: string
+        - name: file_path
+          in: query
+          required: true
+          description: 文件路径
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 成功获取文件块列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  chunks:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          description: 文件块ID
+                        content:
+                          type: string
+                          description: 文件块内容
+                        enabled:
+                          type: boolean
+                          description: 是否启用
+                        file_path:
+                          type: string
+                          description: 文件路径
+                      required:
+                        - id
+                        - content
+                        - enabled
+                    description: 文件块列表
+    post:
+      summary: 更新多个文件块
+      description: 批量更新多个文件块的信息
+      tags:
+        - Local API
+      parameters:
+        - name: folderName
+          in: path
+          required: true
+          description: 文件夹名称
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                updates:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        description: 文件块ID
+                      enabled:
+                        type: boolean
+                        description: 是否启用
+                      content:
+                        type: string
+                        description: 文件块内容
+                    required:
+                      - id
+                      - enabled
+                      - content
+                  description: 要更新的文件块列表
+              required:
+                - updates
+      responses:
+        '200':
+          description: 文件块更新成功
+  /api/chunks/add:
+    post:
+      summary: 添加新文件块
+      description: 添加一个新的文件块
+      tags:
+        - Local API
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                content:
+                  type: string
+                  description: 文件块内容
+                file_path:
+                  type: string
+                  description: 文件路径
+              required:
+                - content
+      responses:
+        '200':
+          description: 文件块添加成功
+        '400':
+          description: 请求参数错误
+  /api/chunks/delete:
+    post:
+      summary: 删除文件块
+      description: 删除指定的文件块
+      tags:
+        - Local API
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                chunk_id:
+                  type: string
+                  description: 要删除的文件块ID
+              required:
+                - chunk_id
+      responses:
+        '200':
+          description: 文件块删除成功
+        '400':
+          description: 请求参数错误
+  /ws/parse/{folderName}:
+    get:
+      summary: 解析进度WebSocket
+      description: WebSocket连接以实时获取解析进度
+      tags:
+        - Local API
+      parameters:
+        - name: folderName
+          in: path
+          required: true
+          description: 文件夹名称
+          schema:
+            type: string
+      responses:
+        '101':
+          description: WebSocket升级成功
+
+  # Dynamic Port API endpoints (these are accessed via dynamic ports)
+  /v1/chat/completions:
+    post:
+      summary: 聊天补全API (动态端口)
+      description: 流式聊天补全API，用于与知识库对话，通过动态端口访问
+      tags:
+        - Dynamic Port API
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                stream:
+                  type: boolean
+                  description: 是否流式返回
+                messages:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      role:
+                        type: string
+                        enum: [system, user, assistant]
+                        description: 角色（系统、用户、助手）
+                      content:
+                        type: string
+                        description: 消息内容
+                    required:
+                      - role
+                      - content
+                  description: 对话消息列表
+              required:
+                - stream
+                - messages
+      responses:
+        '200':
+          description: 成功返回聊天补全结果
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: Server-Sent Events格式的流式响应
+  /api/graph/node/add:
+    post:
+      summary: 添加图谱节点 (动态端口)
+      description: 添加一个新的知识图谱节点，通过动态端口访问
+      tags:
+        - Dynamic Port API
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  description: 节点名称
+                type:
+                  type: string
+                  description: 节点类型
+                description:
+                  type: string
+                  description: 节点描述
+              required:
+                - name
+                - type
+      responses:
+        '200':
+          description: 节点添加成功
+        '400':
+          description: 请求参数错误
+  /api/graph/edge/add:
+    post:
+      summary: 添加图谱边 (动态端口)
+      description: 添加一个新的知识图谱边（关系），通过动态端口访问
+      tags:
+        - Dynamic Port API
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                src_id:
+                  type: string
+                  description: 源节点ID
+                tgt_id:
+                  type: string
+                  description: 目标节点ID
+                keywords:
+                  type: string
+                  description: 关系关键词
+                description:
+                  type: string
+                  description: 关系描述
+              required:
+                - src_id
+                - tgt_id
+      responses:
+        '200':
+          description: 边添加成功
+        '400':
+          description: 请求参数错误
+  /api/graph/node/delete:
+    post:
+      summary: 删除图谱节点 (动态端口)
+      description: 删除一个知识图谱节点，通过动态端口访问
+      tags:
+        - Dynamic Port API
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  description: 要删除的节点名称
+              required:
+                - name
+      responses:
+        '200':
+          description: 节点删除成功
+        '400':
+          description: 请求参数错误
+  /api/graph/edge/delete:
+    post:
+      summary: 删除图谱边 (动态端口)
+      description: 删除一个知识图谱边（关系），通过动态端口访问
+      tags:
+        - Dynamic Port API
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                src_id:
+                  type: string
+                  description: 源节点ID
+                tgt_id:
+                  type: string
+                  description: 目标节点ID
+              required:
+                - src_id
+                - tgt_id
+      responses:
+        '200':
+          description: 边删除成功
+        '400':
+          description: 请求参数错误
+
+externalDocs:
+  description: 更多信息请参考项目文档
+  url: http://localhost:8000/docs

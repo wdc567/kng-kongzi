@@ -1,0 +1,78 @@
+[project]
+name = "kng"
+version = "0.1.0"
+description = "Knowledge And Generation"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "readerwriterlock>=1.0.9",
+    "huggingface_hub",
+    "lightrag-hku",
+    "tqdm",
+    "markdown>=3.10",
+    "weasyprint>=67.0",
+    "Pillow>=10.0.0",
+    "reportlab>=4.0.0",
+    "pygments>=2.10.0",
+    "aiohttp",
+    "configparser",
+    "json_repair",
+    "nano-vectordb",
+    "qdrant-client>=1.12.0,<2.0.0",
+    "ijson>=3.3.0,<4.0.0",
+    "networkx",
+    "numpy>=1.24.0,<2.0.0",
+    "pandas>=2.0.0,<2.4.0",
+    "pipmaster",
+    "pydantic",
+    "pypinyin",
+    "python-dotenv",
+    "setuptools",
+    "tenacity",
+    "tiktoken",
+    "xlsxwriter>=3.1.0",
+    "fastapi[standard]>=0.121.3",
+    "httpx>=0.28.1",
+    "websockets>=15.0.1",
+    "langdetect>=1.0.9",
+    "nanobot-ai>=0.1.5.post3",
+    "pymysql>=1.1.0",
+    "cryptography>=42.0.0",
+    "olefile>=0.46",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=6.0",
+    "pytest-asyncio",
+    "black",
+    "isort",
+    "flake8",
+    "mypy",
+    "openai",
+    "python-dotenv",
+]
+local = [
+    "mineru[core]",
+    "docling>=2.88.0",
+    # PyPI's Windows wheel is CPU-only. Keep these explicit so uv can select
+    # the CUDA wheel source below for local MinerU/Docling installations.
+    "torch==2.7.1; sys_platform == 'win32'",
+    "torchvision==0.22.1; sys_platform == 'win32'",
+]
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cu118", marker = "sys_platform == 'win32'" },
+]
+torchvision = [
+    { index = "pytorch-cu118", marker = "sys_platform == 'win32'" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cu118"
+url = "https://download.pytorch.org/whl/cu118"
+explicit = true
+
+[tool.setuptools.packages.find]
+include = ["raganything*", "lightrag*"]
